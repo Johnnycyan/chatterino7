@@ -26,8 +26,8 @@ jobs:
     steps:
       # Upstream regularly edits .github/workflows, which GITHUB_TOKEN is not
       # allowed to push. UPSTREAM_SYNC_TOKEN must be a PAT with `repo` and
-      # `workflow` scopes (or a fine-grained token with Contents, Pull requests
-      # and Workflows write). Pushing with a PAT also triggers the build CI.
+      # `workflow` scopes (or a fine-grained token with Contents and Workflows
+      # write). Pushing with a PAT also triggers the build CI.
       - name: Check token
         env:
           TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
@@ -81,7 +81,9 @@ jobs:
       - name: Open PR for conflicts
         if: steps.merge.outputs.result == 'conflict'
         env:
-          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+          # The PR is opened with the built-in token: it only needs the
+          # pull-requests permission granted above, so the PAT does not.
+          GH_TOKEN: ${{ github.token }}
           BEHIND: ${{ steps.merge.outputs.behind }}
           CONFLICTS: ${{ steps.merge.outputs.conflicts }}
         run: |
