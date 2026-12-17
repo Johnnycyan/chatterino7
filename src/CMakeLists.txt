@@ -338,6 +338,8 @@ set(SOURCE_FILES
         controllers/plugins/api/Menu.hpp
         controllers/plugins/api/Message.cpp
         controllers/plugins/api/Message.hpp
+        controllers/plugins/api/TwitchAccountRef.cpp
+        controllers/plugins/api/TwitchAccountRef.hpp
         controllers/plugins/api/WebSocket.cpp
         controllers/plugins/api/WebSocket.hpp
         controllers/plugins/api/WindowManager.cpp
@@ -490,6 +492,8 @@ set(SOURCE_FILES
         providers/kick/KickLiveUpdates.hpp
         providers/kick/KickMessageBuilder.cpp
         providers/kick/KickMessageBuilder.hpp
+        providers/kick/KickPrediction.cpp
+        providers/kick/KickPrediction.hpp
 
         providers/kick/ws/KickCentrifugoManager.cpp
         providers/kick/ws/KickPusherManager.cpp
@@ -699,6 +703,9 @@ set(SOURCE_FILES
         util/MultiChannel.hpp
         util/OnceFlag.cpp
         util/OnceFlag.hpp
+        util/QMagicEnum.hpp
+        util/QMagicEnumQJsonValue.hpp
+        util/QMagicEnumTagged.hpp
         util/RapidjsonHelpers.cpp
         util/RapidjsonHelpers.hpp
         util/RapidJsonSerializeQSize.hpp
@@ -812,6 +819,8 @@ set(SOURCE_FILES
         widgets/dialogs/EditUserNotesDialog.hpp
         widgets/dialogs/EmotePopup.cpp
         widgets/dialogs/EmotePopup.hpp
+        widgets/dialogs/StreamLinkErrorPopup.cpp
+        widgets/dialogs/StreamLinkErrorPopup.hpp
 
         widgets/dialogs/font/FontDialog.cpp
         widgets/dialogs/font/FontDialog.hpp
@@ -918,6 +927,8 @@ set(SOURCE_FILES
         widgets/helper/SearchPopup.hpp
         widgets/helper/SettingsDialogTab.cpp
         widgets/helper/SettingsDialogTab.hpp
+        widgets/helper/SizedNotebook.cpp
+        widgets/helper/SizedNotebook.hpp
         widgets/helper/SvgWidget.cpp
         widgets/helper/SvgWidget.hpp
         widgets/helper/TableStyles.cpp
@@ -989,6 +1000,8 @@ set(SOURCE_FILES
         widgets/splits/InputHighlighter.hpp
         widgets/splits/Split.cpp
         widgets/splits/Split.hpp
+        widgets/splits/SplitBanner.cpp
+        widgets/splits/SplitBanner.hpp
         widgets/splits/SplitCommon.hpp
         widgets/splits/SplitContainer.cpp
         widgets/splits/SplitContainer.hpp
@@ -1000,6 +1013,8 @@ set(SOURCE_FILES
         widgets/splits/SplitOverlay.hpp
         widgets/splits/PinnedMessageWidget.cpp
         widgets/splits/PinnedMessageWidget.hpp
+        widgets/splits/KickPredictionWidget.cpp
+        widgets/splits/KickPredictionWidget.hpp
         )
 
 if (APPLE)
@@ -1017,6 +1032,43 @@ source_group(TREE ${CMAKE_SOURCE_DIR} FILES ${SOURCE_FILES})
 list(APPEND SOURCE_FILES ${RES_AUTOGEN_FILES})
 
 add_library(${LIBRARY_PROJECT} OBJECT ${SOURCE_FILES})
+
+if (SKIP_LUA_DEFINITIONS_GENERATION)
+    message(STATUS "Skipping lua definition generation")
+else ()
+    message(STATUS "Doing lua definition generation")
+    find_package(Python3 COMPONENTS Interpreter)
+
+    set(outfile "${CMAKE_SOURCE_DIR}/docs/lua-meta/globals.lua")
+    set(outputs "${outfile}")
+    if (FORCE_LUA_DEFINITIONS_GENERATION)
+        # HACK(Mm2PL): Trick make into running our script
+        list(APPEND outputs _fake_output)
+        set(args "--panic-on-error")
+    else()
+        set(args "--no-panic-on-error" "--log=WARN")
+    endif()
+
+    if (Python3_EXECUTABLE)
+        add_custom_command(
+            COMMENT "Generating Lua definitions"
+            DEPENDS "${CMAKE_SOURCE_DIR}/scripts/make_luals_meta.py"
+            DEPFILE "${CMAKE_BINARY_DIR}/docs/plugin-meta.lua.d"
+            COMMAND "${Python3_EXECUTABLE}" "scripts/make_luals_meta.py" --depfile "${CMAKE_BINARY_DIR}/docs/plugin-meta.lua.d" ${args}
+            OUTPUT ${outputs}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+            VERBATIM
+        )
+        add_custom_target(plugin_definitions ALL DEPENDS "${outfile}")
+        add_dependencies(${LIBRARY_PROJECT} plugin_definitions)
+    else ()
+        if (FORCE_LUA_DEFINITIONS_GENERATION)
+            message(FATAL_ERROR "Missing python3 for lua definition generation")
+        else ()
+            message(STATUS "Generation of LuaLS meta is not supported (use FORCE_LUA_DEFINITIONS_GENERATION=On to get more information)")
+        endif ()
+    endif ()
+endif ()
 
 if (APPLE)
     target_link_libraries(${LIBRARY_PROJECT} PRIVATE
